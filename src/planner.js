@@ -3,7 +3,11 @@ import { IMPACT } from './impact.js';
 
 const pad = (h) => `${String(h).padStart(2, '0')}:00`;
 
-/** Lowest/highest 2-hour windows between 06:00 and 21:00 from [{hour, pm25}]. */
+/**
+ * Lowest and highest 2-hour PM2.5 windows between 06:00 and 21:00.
+ * @param {Array<{hour: number, pm25: number}>} [forecast]
+ * @returns {{ best: {label: string, avgPm25: number} | null, worst: {label: string, avgPm25: number} | null }}
+ */
 export function findWindows(forecast) {
   const usable = (forecast || [])
     .filter((p) => Number.isFinite(p.hour) && Number.isFinite(p.pm25) && p.hour >= 6 && p.hour <= 21)
@@ -20,28 +24,16 @@ export function findWindows(forecast) {
   return { best, worst };
 }
 
+/**
+ * Returns true if the household includes any sensitive group member.
+ * @param {{ children?: number, seniors?: number, respiratory?: boolean, heart?: boolean, pregnant?: boolean }} h
+ * @returns {boolean}
+ */
 export function isSensitive(h) {
   return h.children > 0 || h.seniors > 0 || h.respiratory || h.heart || h.pregnant;
 }
 
-/**
- * Builds a ranked, fully explained plan. Pure function: no I/O, so it is easy to test.
- * @returns {object} plan
- */
-export function buildPlan({ pm25, standard = 'india', household, home, commute, forecast }) {
-  const aqi = pm25ToAqi(pm25, standard);
-  const sensitive = isSensitive(household);
-  // Sensitive groups get advice one level more cautious (capped at 5).
-  const level = Math.min(5, aqi.severity + (sensitive ? 1 : 0));
-  const { best, worst } = findWindows(forecast);
-  const assumptions = [];
-  if (!best) assumptions.push('No hourly forecast available, so time-of-day advice is generic (winter peaks are typically early morning and late evening).');
-  if (sensitive) assumptions.push('Your household includes a sensitive group, so advice is one level more cautious than the general-population category.');
-
-  const candidates = [];
-  const add = (id, priority, title, steps, cost) => candidates.push({ id, priority, title, steps, cost, ...IMPACT[id] });
-
-  // Indoor air
+function addIndoorActions(add, level, home, best) {
   if (level >= 2) {
     if (home.hasPurifier) {
       add('purifier', 95, 'Run your purifier in the room where you spend the most time',
@@ -61,8 +53,9 @@ export function buildPlan({ pm25, standard = 'india', household, home, commute, 
     add('ventilate_smart', 70, 'Air out the home only in the cleanest window', `${when} Open windows for 10-15 minutes, then close them.`, 'Free');
     add('damp_clean', 30, 'Clean with a damp cloth, not a dry broom', 'Wet-wipe surfaces and damp-mop floors to keep settled dust down.', 'Free');
   }
+}
 
-  // Exposure outdoors
+function addOutdoorActions(add, level, sensitive, household, best) {
   if (level >= 2) {
     const exercise = sensitive
       ? 'Move exercise indoors and keep walks short. Children and seniors should avoid outdoor play during peak hours.'
@@ -77,8 +70,9 @@ export function buildPlan({ pm25, standard = 'india', household, home, commute, 
     add('school', 85, 'Ask the school to move outdoor activity indoors on bad-air days',
       'Request AQI-based rules for PE, assemblies and queues. A short written message from several parents is more effective.', 'Free');
   }
+}
 
-  // Cooking
+function addCookingAndCommuteActions(add, home, commute, worst) {
   if (['biomass', 'kerosene'].includes(home.cooking)) {
     add('cooking_fuel', 89, 'Plan a switch from biomass or kerosene to a cleaner fuel',
       'Look at LPG/PNG connection schemes or an induction hob for daily boiling. Even partial switching helps. Until then, cook with doors or windows open away from the sleeping area.', 'Varies; check local subsidies');
@@ -87,7 +81,6 @@ export function buildPlan({ pm25, standard = 'india', household, home, commute, 
       'Run the chimney or exhaust fan during and 10 minutes after cooking, and use lids to cut smoke and steam.', 'Free');
   }
 
-  // Commute
   if (commute.mode === 'car') {
     add('commute_shift', 72, 'Swap some car trips for transit, carpooling or trip-chaining',
       'Start with one or two days a week. Combine errands into a single trip and share school or office runs with neighbours.', 'Often saves money');
@@ -101,6 +94,35 @@ export function buildPlan({ pm25, standard = 'india', household, home, commute, 
     add('commute_shift', 50, 'Wait for buses and trains in covered or indoor areas',
       'Stand away from idling vehicles and wear a fitted N95 on very bad days.', 'Free');
   }
+}
+
+/**
+ * Builds a ranked, fully explained plan. Pure function: no I/O, so it is easy to test.
+ * @param {object} opts
+ * @param {number} opts.pm25 - Current PM2.5 concentration in ug/m3
+ * @param {'india' | 'us'} [opts.standard='india'] - AQI standard
+ * @param {object} opts.household - Household sensitivity flags and counts
+ * @param {object} opts.home - Home cooking fuel, purifier ownership, and budget
+ * @param {object} opts.commute - Primary commute mode
+ * @param {Array<{hour: number, pm25: number}>} [opts.forecast] - Hourly PM2.5 forecast
+ * @returns {object} Ranked action plan with AQI summary, windows, and health note
+ */
+export function buildPlan({ pm25, standard = 'india', household, home, commute, forecast }) {
+  const aqi = pm25ToAqi(pm25, standard);
+  const sensitive = isSensitive(household);
+  // Sensitive groups get advice one level more cautious (capped at 5).
+  const level = Math.min(5, aqi.severity + (sensitive ? 1 : 0));
+  const { best, worst } = findWindows(forecast);
+  const assumptions = [];
+  if (!best) assumptions.push('No hourly forecast available, so time-of-day advice is generic (winter peaks are typically early morning and late evening).');
+  if (sensitive) assumptions.push('Your household includes a sensitive group, so advice is one level more cautious than the general-population category.');
+
+  const candidates = [];
+  const add = (id, priority, title, steps, cost) => candidates.push({ id, priority, title, steps, cost, ...IMPACT[id] });
+
+  addIndoorActions(add, level, home, best);
+  addOutdoorActions(add, level, sensitive, household, best);
+  addCookingAndCommuteActions(add, home, commute, worst);
 
   // Always relevant
   add('no_burning', 78, 'Do not burn waste, leaves or wood near your home',

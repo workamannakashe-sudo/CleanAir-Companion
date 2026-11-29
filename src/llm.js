@@ -43,13 +43,59 @@ async function callAnthropic({ systemPrompt, userContent, apiKey, model = DEFAUL
 }
 
 /**
- * Optional GenAI layer. Returns a short personalised narrative, or null on any failure,
- * so the deterministic plan is always available. The API key never leaves the server.
+ * Shared provider dispatcher with automatic Gemini/Anthropic selection.
+ * @param {object} opts
+ * @param {string} opts.userContent
+ * @param {string} [opts.geminiApiKey]
+ * @param {string} [opts.geminiModel]
+ * @param {string} [opts.apiKey]
+ * @param {string} [opts.model]
+ * @param {typeof fetch} [opts.fetchImpl]
+ * @returns {Promise<{ text: string | null, provider: 'gemini' | 'anthropic' | 'local' }>}
  */
-export async function narrate({ plan, question, apiKey, model, geminiApiKey, geminiModel, fetchImpl = fetch }) {
+async function dispatchLlm({ userContent, geminiApiKey, geminiModel, apiKey, model, fetchImpl = fetch }) {
   const useGemini = Boolean(geminiApiKey) || isGeminiKey(apiKey);
   const effectiveKey = geminiApiKey || apiKey;
-  if (!effectiveKey) return null;
+  if (!effectiveKey) return { text: null, provider: 'local' };
+
+  try {
+    const text = useGemini
+      ? await callGemini({
+          systemPrompt: SYSTEM_PROMPT,
+          userContent,
+          apiKey: effectiveKey,
+          model: geminiModel || DEFAULT_GEMINI_MODEL,
+          fetchImpl,
+        })
+      : await callAnthropic({
+          systemPrompt: SYSTEM_PROMPT,
+          userContent,
+          apiKey: effectiveKey,
+          model: model || DEFAULT_ANTHROPIC_MODEL,
+          fetchImpl,
+        });
+    if (!text) return { text: null, provider: 'local' };
+    return { text, provider: useGemini ? 'gemini' : 'anthropic' };
+  } catch {
+    return { text: null, provider: 'local' };
+  }
+}
+
+/**
+ * Optional GenAI layer. Returns a short personalised narrative, or null on any failure,
+ * so the deterministic plan is always available. The API key never leaves the server.
+ * @param {object} opts
+ * @param {object} opts.plan - Computed plan from buildPlan()
+ * @param {string} [opts.question] - Optional user question
+ * @param {string} [opts.apiKey] - Anthropic (or Gemini) API key
+ * @param {string} [opts.model] - Anthropic model ID
+ * @param {string} [opts.geminiApiKey] - Gemini API key
+ * @param {string} [opts.geminiModel] - Gemini model ID
+ * @param {typeof fetch} [opts.fetchImpl] - Fetch implementation for dependency injection
+ * @returns {Promise<string | null>}
+ */
+export async function narrate({ plan, question, apiKey, model, geminiApiKey, geminiModel, fetchImpl = fetch }) {
+  if (!geminiApiKey && !apiKey) return null;
 
   const compact = {
     summary: plan.summary,
@@ -62,60 +108,27 @@ export async function narrate({ plan, question, apiKey, model, geminiApiKey, gem
   const q = question ? String(question).replace(/[<>]/g, '') : 'Give me a short, friendly summary of what to do today.';
   const content = `<plan>${JSON.stringify(compact)}</plan>\n<question>${q}</question>`;
 
-  try {
-    if (useGemini) {
-      return await callGemini({
-        systemPrompt: SYSTEM_PROMPT,
-        userContent: content,
-        apiKey: effectiveKey,
-        model: geminiModel || DEFAULT_GEMINI_MODEL,
-        fetchImpl,
-      });
-    }
-    return await callAnthropic({
-      systemPrompt: SYSTEM_PROMPT,
-      userContent: content,
-      apiKey: effectiveKey,
-      model: model || DEFAULT_ANTHROPIC_MODEL,
-      fetchImpl,
-    });
-  } catch {
-    return null;
-  }
+  const { text } = await dispatchLlm({ userContent: content, geminiApiKey, geminiModel, apiKey, model, fetchImpl });
+  return text;
 }
 
 /**
  * Answer a free-form user question for "Ask Puff" grounded in live context.
- * Returns { answer: string | null, provider: 'gemini' | 'anthropic' | 'local' }.
+ * @param {object} opts
+ * @param {string} opts.question - Validated user question
+ * @param {object} [opts.context] - Live AQI, weather, and household context
+ * @param {string} [opts.geminiApiKey] - Gemini API key
+ * @param {string} [opts.geminiModel] - Gemini model ID
+ * @param {string} [opts.apiKey] - Anthropic (or Gemini) API key
+ * @param {string} [opts.model] - Anthropic model ID
+ * @param {typeof fetch} [opts.fetchImpl] - Fetch implementation for dependency injection
+ * @returns {Promise<{ answer: string | null, provider: 'gemini' | 'anthropic' | 'local' }>}
  */
 export async function answerQuestion({ question, context = {}, geminiApiKey, geminiModel, apiKey, model, fetchImpl = fetch }) {
-  const useGemini = Boolean(geminiApiKey) || isGeminiKey(apiKey);
-  const effectiveKey = geminiApiKey || apiKey;
-  if (!effectiveKey) return { answer: null, provider: 'local' };
-
   const safeQ = String(question || '').replace(/[<>]/g, '').trim();
   const safeCtx = JSON.stringify(context).replace(/[<>]/g, '');
   const content = `<plan>${safeCtx}</plan>\n<question>${safeQ}</question>`;
 
-  try {
-    const answer = useGemini
-      ? await callGemini({
-          systemPrompt: SYSTEM_PROMPT,
-          userContent: content,
-          apiKey: effectiveKey,
-          model: geminiModel || DEFAULT_GEMINI_MODEL,
-          fetchImpl,
-        })
-      : await callAnthropic({
-          systemPrompt: SYSTEM_PROMPT,
-          userContent: content,
-          apiKey: effectiveKey,
-          model: model || DEFAULT_ANTHROPIC_MODEL,
-          fetchImpl,
-        });
-    if (!answer) return { answer: null, provider: 'local' };
-    return { answer, provider: useGemini ? 'gemini' : 'anthropic' };
-  } catch {
-    return { answer: null, provider: 'local' };
-  }
+  const { text, provider } = await dispatchLlm({ userContent: content, geminiApiKey, geminiModel, apiKey, model, fetchImpl });
+  return { answer: text, provider };
 }

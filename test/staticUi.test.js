@@ -35,6 +35,7 @@ test('HTML static checks: accessibility, ARIA, and UI components', async () => {
 
   // Skip link
   assert.match(html, /<a\s+class="skip"\s+href="#main">Skip to main content<\/a>/i);
+  assert.match(html, /<aside\s+class="sidebar"\s+aria-label="/i);
 
   // In-app motion toggle
   assert.match(html, /id="motion-toggle"/i);
@@ -112,8 +113,11 @@ test('HTML static checks: accessibility, ARIA, and UI components', async () => {
 test('JS static checks: strict DOM safety (no innerHTML)', async () => {
   const js = await readFile(jsPath, 'utf8');
 
-  // Absolute ban on innerHTML
+  // Absolute ban on innerHTML and dynamic code execution
   assert.doesNotMatch(js, /\.innerHTML\b/, 'app.js must NEVER use innerHTML');
+  assert.doesNotMatch(js, /\beval\s*\(/, 'app.js must NEVER use eval()');
+  assert.doesNotMatch(js, /\bnew\s+Function\s*\(/, 'app.js must NEVER use new Function()');
+  assert.doesNotMatch(js, /\bdocument\.write\s*\(/, 'app.js must NEVER use document.write()');
 
   // Map tiles must use Esri (free, no API key required) — not CARTO or OSM
   assert.doesNotMatch(js, /basemaps\.cartocdn/i, 'app.js must not use CARTO tiles (requires API key)');

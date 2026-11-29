@@ -33,6 +33,8 @@ export const SECURITY_HEADERS = {
   'Referrer-Policy': 'no-referrer',
   'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()',
   'Cross-Origin-Resource-Policy': 'same-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'X-Permitted-Cross-Domain-Policies': 'none',
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
 };
 
@@ -119,6 +121,14 @@ async function serveStatic(req, res) {
   }
 }
 
+/**
+ * Create the HTTP request handler with injectable dependencies for testing and serverless deployment.
+ * @param {object} [opts]
+ * @param {typeof fetch} [opts.fetchImpl=fetch] - Fetch implementation
+ * @param {Function} [opts.openmeteoApi] - Optional openmeteo fetchWeatherApi override
+ * @param {Record<string, string | undefined>} [opts.env=process.env] - Environment variables
+ * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => Promise<void>}
+ */
 export function createHandler({ fetchImpl = fetch, openmeteoApi, env = process.env } = {}) {
   const allow = createRateLimiter({ limit: Number(env.RATE_LIMIT) || 30 });
 
@@ -325,6 +335,11 @@ export function createHandler({ fetchImpl = fetch, openmeteoApi, env = process.e
   };
 }
 
+/**
+ * Create a Node HTTP server wrapping the CleanAir Companion handler.
+ * @param {object} [opts] - Options forwarded to createHandler()
+ * @returns {import('node:http').Server}
+ */
 export function createApp(opts = {}) {
   return http.createServer(createHandler(opts));
 }

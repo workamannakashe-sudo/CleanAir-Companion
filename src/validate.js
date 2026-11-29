@@ -33,6 +33,11 @@ function oneOf(v, list, def, name, errors) {
   return v;
 }
 
+/**
+ * Validate and normalise a POST /api/plan request payload.
+ * @param {unknown} body - Parsed JSON request body
+ * @returns {{ ok: true, value: object } | { ok: false, errors: string[] }}
+ */
 export function validatePlanRequest(body) {
   const errors = [];
   if (!isObj(body)) return { ok: false, errors: ['Request body must be a JSON object'] };

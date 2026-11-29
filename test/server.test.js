@@ -23,6 +23,9 @@ test('health endpoint and security headers', async () => {
     assert.match(res.headers.get('content-security-policy'), /default-src 'self'/);
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(res.headers.get('x-frame-options'), 'DENY');
+    assert.equal(res.headers.get('cross-origin-opener-policy'), 'same-origin');
+    assert.equal(res.headers.get('x-permitted-cross-domain-policies'), 'none');
+    assert.match(res.headers.get('strict-transport-security'), /max-age=/);
   });
 });
 

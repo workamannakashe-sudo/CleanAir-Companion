@@ -1,4 +1,12 @@
-/** Fixed-window in-memory rate limiter with bounded memory. */
+/**
+ * Fixed-window in-memory rate limiter with bounded memory.
+ * @param {object} [opts]
+ * @param {number} [opts.limit=30] - Max requests allowed per window
+ * @param {number} [opts.windowMs=60000] - Window duration in milliseconds
+ * @param {number} [opts.maxKeys=5000] - Max tracked keys before eviction
+ * @param {() => number} [opts.now=Date.now] - Clock function
+ * @returns {(key: string) => boolean} True if request is allowed
+ */
 export function createRateLimiter({ limit = 30, windowMs = 60_000, maxKeys = 5000, now = () => Date.now() } = {}) {
   const hits = new Map();
   return function allow(key) {
