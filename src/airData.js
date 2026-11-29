@@ -1,6 +1,4 @@
 /** Live air quality via Open-Meteo (free, no API key). All network calls time out and are cached. */
-import { fetchWeatherApi } from 'openmeteo';
-
 const GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const TTL_MS = 10 * 60 * 1000;
@@ -89,13 +87,14 @@ function toArr(variable) {
  * Fetch detailed hourly pollutants, dust, and UV data using the official `openmeteo` SDK.
  * Cached for 10 minutes per rounded coordinate pair.
  */
-export async function fetchRichAirQuality(lat, lon, { fetchApi = fetchWeatherApi, now = Date.now() } = {}) {
+export async function fetchRichAirQuality(lat, lon, { fetchApi, now = Date.now() } = {}) {
   const key = `richair:${lat.toFixed(2)},${lon.toFixed(2)}`;
   const hit = cacheGet(key, now);
   if (hit) return hit;
 
+  const api = fetchApi || (await import('openmeteo')).fetchWeatherApi;
   const params = { latitude: lat, longitude: lon, hourly: RICH_AIR_VARS };
-  const responses = await fetchApi(AIR_URL, params);
+  const responses = await api(AIR_URL, params);
   const response = responses?.[0];
   if (!response) throw new Error('No Open-Meteo response for this location');
 
