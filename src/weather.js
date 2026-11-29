@@ -61,6 +61,8 @@ export function classifyWeather(code, isDay = true) {
 
 /**
  * Human-friendly display label for weather condition.
+ * @param {'clear'|'night'|'fog'|'rain'|'snow'|'storm'|string} condition
+ * @returns {string} Human-readable label
  */
 export function getConditionLabel(condition) {
   switch (condition) {
@@ -161,12 +163,13 @@ export function getWeatherTip(condition, aqiSeverity = 0) {
 }
 
 /**
- * Fetch current weather from Open-Meteo for given coordinates.
- *
- * @param {number} lat
- * @param {number} lon
- * @param {typeof fetch} fetchImpl
- * @param {number} now
+ * Fetch live weather condition, temperature, humidity, wind, and classification from Open-Meteo.
+ * Cached for 10 minutes per coordinate pair.
+ * @param {number} lat - Latitude
+ * @param {number} lon - Longitude
+ * @param {typeof fetch} [fetchImpl=fetch] - Fetch implementation
+ * @param {number} [now=Date.now()] - Timestamp
+ * @returns {Promise<{condition: string, label: string, temperatureC: number, humidityPct: number, windSpeedKmH: number, isDay: boolean, tip: string, stagnation: object}>}
  */
 export async function fetchWeather(lat, lon, fetchImpl = fetch, now = Date.now()) {
   const key = `weather:${lat.toFixed(2)},${lon.toFixed(2)}`;

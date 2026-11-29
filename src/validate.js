@@ -94,6 +94,11 @@ export function validatePlanRequest(body) {
   return errors.length ? { ok: false, errors } : { ok: true, value: out };
 }
 
+/**
+ * Validate and normalise a GET/POST /api/weather request payload or query parameters.
+ * @param {unknown} input - Input object with city or coordinates
+ * @returns {{ ok: true, value: object } | { ok: false, errors: string[] }}
+ */
 export function validateWeatherRequest(input) {
   const errors = [];
   if (!isObj(input)) return { ok: false, errors: ['Input must be an object'] };
@@ -129,6 +134,11 @@ export function validateWeatherRequest(input) {
   return errors.length ? { ok: false, errors } : { ok: true, value: out };
 }
 
+/**
+ * Validate and normalise a POST /api/ask user question and context payload.
+ * @param {unknown} body - Parsed JSON request body
+ * @returns {{ ok: true, value: { question: string, context: object } } | { ok: false, errors: string[] }}
+ */
 export function validateAskRequest(body) {
   const errors = [];
   if (!isObj(body)) return { ok: false, errors: ['Request body must be a JSON object'] };

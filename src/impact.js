@@ -89,7 +89,13 @@ export const IMPACT = {
   },
 };
 
-/** CO2 saved by skipping car trips, as a range. */
+/**
+ * Calculate CO2 saved by skipping car trips, returned as an estimated low/high range.
+ * @param {number} km - Distance in kilometers
+ * @param {number} [trips=1] - Number of avoided car trips
+ * @param {number} [households=1] - Number of participating households
+ * @returns {{ lowKg: number, highKg: number }}
+ */
 export function carTripSavings(km, trips = 1, households = 1) {
   for (const [name, v] of [['km', km], ['trips', trips], ['households', households]]) {
     if (!Number.isFinite(v) || v < 0) throw new RangeError(`${name} must be a non-negative number`);

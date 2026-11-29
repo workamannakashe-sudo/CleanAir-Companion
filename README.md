@@ -58,10 +58,10 @@ Browser (app.js)
 
 | Area | Implementation |
 |---|---|
-| **Code quality** | Small single-purpose ES modules; pure functions for logic (`aqi`, `planner`, `impact`, `weather`); I/O isolated in `airData`, `llm`, `server`; dependency injection via `createHandler({ fetchImpl, openmeteoApi, env })` for full testability; CI on Node 18, 20, 22. |
-| **Security** | Allow-list validation of every field; 10 KB body cap; JSON-only content type; per-IP rate limiting with bounded memory; strict CSP (`default-src 'self'`, no inline script); HSTS, `nosniff`, `X-Frame-Options: DENY`, `no-referrer`, `Cross-Origin-Resource-Policy: same-origin`; path-traversal-safe static server; Gemini API key stays server-side, never sent to browser; zero `innerHTML` in frontend — all DOM via `textContent` and `createElement`; LLM input delimited and treated as untrusted; upstream errors are generic. |
+| **Code quality** | Small single-purpose ES modules; pure functions for logic (`aqi`, `planner`, `impact`, `weather`); I/O isolated in `airData`, `llm`, `server`; dependency injection via `createHandler({ fetchImpl, openmeteoApi, env })` for full testability; comprehensive JSDoc across all modules; `.editorconfig`, `jsconfig.json`, `.prettierrc.json`, and ESLint flat config (`eslint.config.js`); CI runs check, lint, and test on Node 18, 20, 22. |
+| **Security** | Allow-list validation of every field; 10 KB body cap; JSON-only content type; per-IP rate limiting with bounded memory; strict CSP (`default-src 'self'`, no inline script); HSTS, `nosniff`, `X-Frame-Options: DENY`, `no-referrer`, `Cross-Origin-Resource-Policy: same-origin`, `Cross-Origin-Opener-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`; path-traversal-safe static server; Gemini API key stays server-side, never sent to browser; zero `innerHTML` in frontend — all DOM via `textContent` and `createElement`; LLM input delimited and treated as untrusted; upstream errors are generic. |
 | **Efficiency** | Zero build step; no Express or framework — plain `node:http`; static assets with `ETag`+`Cache-Control`+`gzip`; geocode, air-data and weather cache (10 min TTL, 200 entries, LRU); `AbortSignal.timeout` on every upstream call; capped LLM output (450 tokens) and compact prompts; `openmeteo` SDK lazy-imported to avoid cold-start penalty. |
-| **Testing** | **62 automated tests** via Node's built-in test runner (zero extra deps): AQI boundaries and monotonicity, weather classification, input validation, planner behaviour across budget/sensitivity/protocol tiers, time-window logic, rate limiting, caching with mocked upstreams, static HTML/CSS/JS checks (CSP, zero `innerHTML`, WCAG AA tokens, `forced-colors`, `reduced-motion`), HTTP end-to-end tests (headers, path traversal, 400/413/415/429/502, AI fallback, `ETag` caching). |
+| **Testing** | **66 automated tests** via Node's built-in test runner (zero extra deps) with 96%+ line coverage: AQI boundaries and monotonicity, weather classification, input validation, planner behaviour across budget/sensitivity/protocol tiers, time-window logic, rate limiting, caching with mocked upstreams, static HTML/CSS/JS checks (CSP, zero `innerHTML`, WCAG AA tokens, `forced-colors`, `reduced-motion`), HTTP end-to-end tests (headers, path traversal, 400/413/415/429/502, AI fallback, `ETag` 304 caching). |
 | **Accessibility** | `lang="en-IN"`; semantic landmarks; skip-nav link (visible on focus); every control has a `<label>`; group legends; `aria-live` regions for status and errors; `role="meter"` on AQI gauge with `aria-valuenow`; `role="img"` on scene SVG with `title`+`desc`; `prefers-reduced-motion` respected and in-app toggle; `forced-colors: active` support; 44 px minimum touch targets; AQI shown as text+color never color alone; focus moves to results heading; visible focus ring. |
 | **Problem alignment** | Location-aware live data (GPS + IP fallback); directional air quality map; stay-indoors protocol + ambulance + oxygen-mask animation at AQI severity ≥ 3; biomass cooking fuel-switch advice; budget tiered (Free / Low / Premium); community pledge calculator; cigarette-equivalent explained honestly; India NAQI default with US EPA option. |
 
@@ -77,7 +77,7 @@ cd CleanAir-Companion
 npm install          # installs only openmeteo
 cp .env.example .env # optional: add GEMINI_API_KEY for AI answers
 npm start            # http://127.0.0.1:3000
-npm test             # 62 tests, Node 18+
+npm test             # 66 tests, Node 18+
 ```
 
 ### Environment variables
@@ -122,7 +122,7 @@ public/              Accessible glassmorphism UI: Puff SVG mascot, live Esri map
   app.js             Zero-innerHTML DOM controller (textContent only), GPS+IP location
   styles.css         Glassmorphism, AQI severity gradients, animations, reduced-motion
 api/index.js         Vercel serverless entry-point (lazy handler)
-test/                62 tests: unit + HTTP + static UI checks (node:test, zero deps)
+test/                66 tests: unit + HTTP + static UI checks (node:test, zero deps)
 .github/workflows/   CI matrix: Node 18, 20, 22
 vercel.json          Static builds + serverless function + security headers
 ```

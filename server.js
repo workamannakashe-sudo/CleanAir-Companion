@@ -31,20 +31,40 @@ export const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
-  'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()',
+  'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(), payment=(), usb=()',
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Cross-Origin-Opener-Policy': 'same-origin',
   'X-Permitted-Cross-Domain-Policies': 'none',
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
 };
 
+/**
+ * Send an HTTP response with standard security headers.
+ * @param {import('node:http').ServerResponse} res
+ * @param {number} status
+ * @param {string|Buffer} [body]
+ * @param {Record<string, string>} [headers]
+ */
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { ...SECURITY_HEADERS, ...headers });
   res.end(body);
 }
+
+/**
+ * Send a JSON HTTP response with no-store caching.
+ * @param {import('node:http').ServerResponse} res
+ * @param {number} status
+ * @param {object} obj
+ */
 const sendJson = (res, status, obj) =>
   send(res, status, JSON.stringify(obj), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
 
+/**
+ * Read request body with maximum byte cap.
+ * @param {import('node:http').IncomingMessage} req
+ * @param {number} [max=MAX_BODY]
+ * @returns {Promise<string>}
+ */
 function readBody(req, max = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -66,6 +86,11 @@ function readBody(req, max = MAX_BODY) {
   });
 }
 
+/**
+ * Serve static files from PUBLIC_DIR with gzip compression, ETag caching, and path validation.
+ * @param {import('node:http').IncomingMessage} req
+ * @param {import('node:http').ServerResponse} res
+ */
 async function serveStatic(req, res) {
   let pathname;
   try {

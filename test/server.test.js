@@ -118,3 +118,34 @@ test('rate limiting returns 429', async () => {
     assert.equal((await post(base, { pm25: 50 })).status, 429);
   });
 });
+
+test('static assets support ETag caching and return 304 on match', async () => {
+  await withServer({}, async (base) => {
+    const res1 = await fetch(`${base}/styles.css`);
+    assert.equal(res1.status, 200);
+    const etag = res1.headers.get('etag');
+    assert.ok(etag, 'ETag header must be present');
+
+    const res2 = await fetch(`${base}/styles.css`, { headers: { 'If-None-Match': etag } });
+    assert.equal(res2.status, 304, 'Must return 304 Not Modified when ETag matches');
+    assert.equal(await res2.text(), '');
+  });
+});
+
+test('plan endpoint geocodes city when manual pm25 is provided', async () => {
+  clearCache();
+  const fetchImpl = async (url) => {
+    const u = String(url);
+    if (u.includes('geocoding')) {
+      return { ok: true, status: 200, json: async () => ({ results: [{ name: 'Mumbai', country: 'India', latitude: 19.07, longitude: 72.87 }] }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  await withServer({ fetchImpl, env: {} }, async (base) => {
+    const res = await post(base, { pm25: 110, location: { city: 'Mumbai' } });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.data.place, 'Mumbai, India');
+    assert.equal(data.plan.pm25, 110);
+  });
+});

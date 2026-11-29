@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validatePlanRequest } from '../src/validate.js';
+import { validatePlanRequest, validateAskRequest } from '../src/validate.js';
 
 test('accepts a minimal manual reading and applies defaults', () => {
   const r = validatePlanRequest({ pm25: 150 });
@@ -46,4 +46,37 @@ test('rejects unknown enum values and bad counts', () => {
 
 test('limits question length', () => {
   assert.equal(validatePlanRequest({ pm25: 50, question: 'q'.repeat(501) }).ok, false);
+});
+
+test('validateAskRequest parses and normalises questions and context with full profile', () => {
+  assert.equal(validateAskRequest(null).ok, false);
+  assert.equal(validateAskRequest({ question: '' }).ok, false);
+  assert.equal(validateAskRequest({ question: '   ' }).ok, false);
+  assert.equal(validateAskRequest({ question: 'a'.repeat(501) }).ok, false);
+
+  const valid = validateAskRequest({
+    question: 'Should I keep windows closed?',
+    context: {
+      aqi: 180,
+      pm25: 95.4,
+      category: 'Moderate',
+      profile: {
+        children: 2,
+        seniors: 1,
+        respiratory: true,
+        heart: false,
+        pregnant: false,
+        cooking: 'lpg',
+        commute: 'two_wheeler',
+        budget: 'low',
+        hasPurifier: true,
+      },
+    },
+  });
+  assert.equal(valid.ok, true);
+  assert.equal(valid.value.question, 'Should I keep windows closed?');
+  assert.equal(valid.value.context.aqi, 180);
+  assert.equal(valid.value.context.profile.children, 2);
+  assert.equal(valid.value.context.profile.respiratory, true);
+  assert.equal(valid.value.context.profile.hasPurifier, true);
 });

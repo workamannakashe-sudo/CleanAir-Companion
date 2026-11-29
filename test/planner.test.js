@@ -86,3 +86,11 @@ test('carTripSavings returns ranges and rejects bad input', () => {
   assert.throws(() => carTripSavings(-1), RangeError);
   assert.throws(() => carTripSavings(5, NaN), RangeError);
 });
+
+test('planner adapts commute advice across different travel modes', () => {
+  for (const mode of ['two_wheeler', 'walk', 'bike', 'transit', 'wfh']) {
+    const plan = buildPlan({ ...base, pm25: 120, commute: { mode } });
+    const commuteAction = [...plan.doToday, ...plan.moreIdeas].find((a) => a.id === 'commute_shift');
+    assert.ok(commuteAction, `Commute action must be present for mode: ${mode}`);
+  }
+});

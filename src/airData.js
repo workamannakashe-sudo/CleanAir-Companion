@@ -7,6 +7,7 @@ const TIMEOUT_MS = 6000;
 
 const cache = new Map();
 
+/** Clear the in-memory air quality and geocode cache. */
 export function clearCache() {
   cache.clear();
 }
@@ -28,6 +29,13 @@ async function getJson(fetchImpl, url) {
   return res.json();
 }
 
+/**
+ * Geocode a city name to latitude, longitude, and formatted name.
+ * @param {string} city - City name or search query
+ * @param {typeof fetch} [fetchImpl=fetch] - Fetch implementation
+ * @param {number} [now=Date.now()] - Timestamp
+ * @returns {Promise<{name: string, lat: number, lon: number}>}
+ */
 export async function geocode(city, fetchImpl = fetch, now = Date.now()) {
   const key = `geo:${city.toLowerCase()}`;
   const hit = cacheGet(key, now);
@@ -40,7 +48,14 @@ export async function geocode(city, fetchImpl = fetch, now = Date.now()) {
   return value;
 }
 
-/** @returns {{pm25:number, pm10:number|null, no2:number|null, time:string|null, forecast:{hour:number,pm25:number}[]}} */
+/**
+ * Fetch current PM2.5, PM10, NO2, and hourly PM2.5 forecast from Open-Meteo.
+ * @param {number} lat - Latitude
+ * @param {number} lon - Longitude
+ * @param {typeof fetch} [fetchImpl=fetch] - Fetch implementation
+ * @param {number} [now=Date.now()] - Timestamp
+ * @returns {Promise<{pm25:number, pm10:number|null, no2:number|null, time:string|null, forecast:{hour:number,pm25:number}[]}>}
+ */
 export async function fetchAir(lat, lon, fetchImpl = fetch, now = Date.now()) {
   const key = `air:${lat.toFixed(2)},${lon.toFixed(2)}`;
   const hit = cacheGet(key, now);
