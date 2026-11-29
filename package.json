@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test \"test/*.test.js\"",
+    "test": "node --test test/*.test.js",
     "check": "node --check server.js && node --check public/app.js && node --check src/weather.js"
   },
   "license": "MIT",

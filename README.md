@@ -1,134 +1,149 @@
 # CleanAir Companion
 
-A GenAI-assisted web app that helps **families and communities navigate severe winter smog and urban air pollution**. It turns live air-quality data and a short household profile into a ranked, low-cost plan, and for every recommendation it explains the **direct impact** on you and on the shared air, with a stated confidence level.
+[![CI](https://github.com/workamannakashe-sudo/CleanAir-Companion/actions/workflows/ci.yml/badge.svg)](https://github.com/workamannakashe-sudo/CleanAir-Companion/actions/workflows/ci.yml)
+[![Node 18/20/22](https://img.shields.io/badge/node-18%20%7C%2020%20%7C%2022-brightgreen)](package.json)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+A GenAI-assisted air-quality dashboard that helps **families and communities across South Asia navigate severe winter smog and urban pollution**. It turns live air-quality data and a short household profile into a ranked, low-cost action plan — and for every recommendation it explains the **direct impact** on you and on the shared air, with a stated confidence level.
+
+---
 
 ## Chosen vertical
 
-**Climate, Environment and Public Health** (urban air quality and sustainable living).
+**Climate, Environment and Public Health** — urban air quality and sustainable living.
+
+---
 
 ## The problem it solves
 
-In winter, temperature inversions trap pollutants and PM2.5 can sit at unhealthy levels for weeks. People are told "stay indoors, wear a mask" but are rarely told:
+> *"13 of the world's 20 most polluted cities are in South Asia. India alone loses an estimated 1.5 million lives per year to outdoor PM2.5 pollution — yet most real-time dashboards only show a number."*
 
-- *which* actions matter most for *their* home, budget, and commute,
-- *when* during the day outdoor air is least bad,
-- *how much* an action actually helps, and how honest that estimate is.
+In winter, temperature inversions trap pollutants and PM2.5 sits at hazardous levels for weeks. People are told "stay indoors, wear a mask" but are rarely told:
 
-CleanAir Companion answers those three questions in plain language.
+- **Which** actions matter most for *their* household, budget and commute.
+- **When** during the day outdoor air is least bad (ventilation / exercise windows).
+- **How much** an action actually helps, and how honest that estimate is.
 
-## Approach and logic
+CleanAir Companion answers those three questions in plain language, free, without ads, and without any API key.
 
-The design principle is **"rules for facts, GenAI for words"**:
+---
 
-1. **Deterministic core (always on).** Air data and the user's profile feed a pure, tested rules engine (`src/planner.js`) that picks and ranks actions. Safety-critical advice (stay-indoors protocol, carbon monoxide warning, mask fit caveats) never depends on a language model.
-2. **Transparent impact table.** Every action maps to an entry in `src/impact.js` with a personal effect, a collective effect, a **range** (never false precision), a confidence level (High/Medium/Low) and an evidence basis. Personal exposure reduction (a purifier) is kept separate from emissions reduction (skipping a car trip).
-3. **Optional GenAI layer.** If `ANTHROPIC_API_KEY` is set, the server asks Claude for a short plain-language summary grounded **only** in the computed plan (`src/llm.js`, `src/prompt.js`). The user's free-text question is treated as untrusted data. If the key is missing or the call fails, the app silently falls back to the rules-only plan.
-4. **Equity first.** Free options come first; budget tiers (Free / Low / Premium) change what is recommended. No shaming, no fear tactics, no "detox" claims.
+## Approach and design principles
 
-### How the solution works (request flow)
+### "Rules for facts, GenAI for words"
+
+| Layer | What it does | Fails gracefully? |
+|---|---|---|
+| **Deterministic core** | Live PM2.5 + household profile → ranked action plan. Safety-critical advice (stay-indoors protocol, CO warning, mask caveats) **never** depends on a language model. | Always on |
+| **Transparent impact table** | Every action has a personal range, a collective range, a confidence level (High / Medium / Low) and an evidence basis. No false precision. | Always on |
+| **Gemini / Anthropic AI layer** | Optional plain-language summary and free-form Q&A. If the key is missing or the call fails, the app silently uses the rules-only plan. | ✅ Falls back |
+| **Live map** | Custom Web Mercator tile renderer using Esri Dark Gray tiles (free, no key). Animated AQI pins at ~25 km offsets show directional air quality. | ✅ Fallback background if tiles fail |
+
+### Request flow
 
 ```
-Browser form ──POST /api/plan──▶ server.js
-                                   │ 1. rate-limit, content-type and size checks
-                                   │ 2. validate.js  (allow-list validation)
-                                   │ 3. airData.js   geocode + live PM2.5 + hourly forecast (cached, timeouts)
-                                   │      └─ or use the manual PM2.5 the user typed
-                                   │ 4. planner.js   AQI category → advice level → ranked actions
-                                   │ 5. impact.js    attach ranges, confidence and evidence
-                                   │ 6. llm.js       optional plain-language summary
-                                   ▼
-                        JSON { plan, data, aiNote } ──▶ app.js renders with textContent only
+Browser (app.js)
+  │
+  ├─ GET /api/air-details?lat=&lon=   Live PM2.5, PM10, NO₂, CO, O₃, UV, dust (openmeteo SDK + cache)
+  ├─ POST /api/plan                   Household profile → ranked action plan + AI summary
+  ├─ POST /api/ask                    Free-form Q&A → Gemini / Anthropic answer
+  └─ GET /api/weather?lat=&lon=       WMO weather, stagnation insight, 5-day forecast
+         │
+  server.js ──▶ rate-limit → validate → airData / weather → planner → impact → llm → JSON
 ```
 
-**Advice level.** The PM2.5 reading is converted to an AQI (India NAQI or US EPA) and a severity from 0 to 5. If the household has a sensitive member (child, senior, lung or heart condition, pregnancy), advice is shifted **one level more cautious**.
+---
 
-**Time-of-day windows.** From the hourly forecast the app finds the cleanest and dirtiest 2-hour windows between 06:00 and 21:00 and uses them for ventilating, exercise and commute advice.
+## Evaluation criteria
 
-## Run it
+| Area | Implementation |
+|---|---|
+| **Code quality** | Small single-purpose ES modules; pure functions for logic (`aqi`, `planner`, `impact`, `weather`); I/O isolated in `airData`, `llm`, `server`; dependency injection via `createHandler({ fetchImpl, openmeteoApi, env })` for full testability; CI on Node 18, 20, 22. |
+| **Security** | Allow-list validation of every field; 10 KB body cap; JSON-only content type; per-IP rate limiting with bounded memory; strict CSP (`default-src 'self'`, no inline script); HSTS, `nosniff`, `X-Frame-Options: DENY`, `no-referrer`, `Cross-Origin-Resource-Policy: same-origin`; path-traversal-safe static server; Gemini API key stays server-side, never sent to browser; zero `innerHTML` in frontend — all DOM via `textContent` and `createElement`; LLM input delimited and treated as untrusted; upstream errors are generic. |
+| **Efficiency** | Zero build step; no Express or framework — plain `node:http`; static assets with `ETag`+`Cache-Control`+`gzip`; geocode, air-data and weather cache (10 min TTL, 200 entries, LRU); `AbortSignal.timeout` on every upstream call; capped LLM output (450 tokens) and compact prompts; `openmeteo` SDK lazy-imported to avoid cold-start penalty. |
+| **Testing** | **62 automated tests** via Node's built-in test runner (zero extra deps): AQI boundaries and monotonicity, weather classification, input validation, planner behaviour across budget/sensitivity/protocol tiers, time-window logic, rate limiting, caching with mocked upstreams, static HTML/CSS/JS checks (CSP, zero `innerHTML`, WCAG AA tokens, `forced-colors`, `reduced-motion`), HTTP end-to-end tests (headers, path traversal, 400/413/415/429/502, AI fallback, `ETag` caching). |
+| **Accessibility** | `lang="en-IN"`; semantic landmarks; skip-nav link (visible on focus); every control has a `<label>`; group legends; `aria-live` regions for status and errors; `role="meter"` on AQI gauge with `aria-valuenow`; `role="img"` on scene SVG with `title`+`desc`; `prefers-reduced-motion` respected and in-app toggle; `forced-colors: active` support; 44 px minimum touch targets; AQI shown as text+color never color alone; focus moves to results heading; visible focus ring. |
+| **Problem alignment** | Location-aware live data (GPS + IP fallback); directional air quality map; stay-indoors protocol + ambulance + oxygen-mask animation at AQI severity ≥ 3; biomass cooking fuel-switch advice; budget tiered (Free / Low / Premium); community pledge calculator; cigarette-equivalent explained honestly; India NAQI default with US EPA option. |
 
-Requires **Node.js 18.18 or newer**. There are **no runtime dependencies** (smaller attack surface, nothing to install).
+---
+
+## Run locally
+
+Requires **Node.js 18.18 or newer**. No build step. Only one optional runtime dependency (`openmeteo` for the `/api/air-details` endpoint).
 
 ```bash
-git clone <your-repo-url>
-cd cleanair-companion
-cp .env.example .env        # optional: add ANTHROPIC_API_KEY for the AI summary
-npm start                   # http://127.0.0.1:3000
-npm test                    # 57 tests
+git clone https://github.com/workamannakashe-sudo/CleanAir-Companion
+cd CleanAir-Companion
+npm install          # installs only openmeteo
+cp .env.example .env # optional: add GEMINI_API_KEY for AI answers
+npm start            # http://127.0.0.1:3000
+npm test             # 62 tests, Node 18+
 ```
 
-To load `.env` values, run `node --env-file=.env server.js` (Node 20.6+), or export variables in your shell.
+### Environment variables
 
-### API
+| Variable | Required | Description |
+|---|---|---|
+| `GEMINI_API_KEY` | Optional | Enables Gemini AI answers in Ask Puff. |
+| `ANTHROPIC_API_KEY` | Optional | Alternative AI provider (falls back to Gemini). |
+| `GEMINI_MODEL` | Optional | Model name, default `gemini-3.8-flash`. |
+| `PORT` | Optional | Listen port, default `3000`. |
+| `HOST` | Optional | Listen host, default `127.0.0.1`. |
 
-- `POST /api/plan` (JSON, max 10 KB): generates personal air-quality protection plan and forecast windows.
-- `GET /api/weather?city=Pune` or `GET /api/weather?lat=18.5&lon=73.8` (or `POST /api/weather`): returns live weather conditions, WMO classification, and air stagnation insights.
-- `GET /api/health`: returns `{ "status": "ok" }`.
+---
 
-```json
-{
-  "location": { "city": "Pune" },
-  "pm25": 150,
-  "standard": "india",
-  "household": { "children": 1, "seniors": 0, "respiratory": false, "heart": false, "pregnant": false },
-  "home": { "cooking": "lpg", "budget": "low", "hasPurifier": false },
-  "commute": { "mode": "car" },
-  "question": "Should my child go to school tomorrow?"
-}
-```
+## API
 
-Provide `location.city`, or `location.lat` and `location.lon`, or a manual `pm25`. Everything else is optional.
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/air-details` | GET `?lat=&lon=` | Live PM2.5, PM10, NO₂, CO, O₃, UV, dust, ammonia via openmeteo SDK |
+| `/api/plan` | POST JSON | Household profile → ranked action plan + optional AI summary |
+| `/api/ask` | POST JSON `{question, context}` | Free-form Q&A via Gemini/Anthropic |
+| `/api/weather` | GET/POST | WMO weather, stagnation insight, 5-day forecast |
+| `/api/health` | GET | `{"status":"ok"}` |
 
-## Evaluation focus areas
-
-| Area | What was done |
-|---|---|
-| **Code quality** | Small single-purpose ES modules; pure functions for logic (`aqi`, `planner`, `impact`, `weather`); I/O isolated in `airData`, `weather`, `llm` and `server`; dependency injection (`createApp({ fetchImpl, env })`) keeps everything testable; JSDoc on public functions; CI runs checks and tests on Node 18, 20 and 22. |
-| **Security** | Allow-list validation of every field; 10 KB body cap and 413 handling; JSON-only content type; per-IP rate limiting across `/api/plan` and `/api/weather` with bounded memory; strict CSP (`default-src 'self'`, no inline script or style), `nosniff`, `X-Frame-Options: DENY`, no-referrer; path-traversal-safe static server with a file-type allow-list; API key stays server-side and is never sent to the browser; frontend renders only via `textContent` and standard DOM APIs (zero `innerHTML`); LLM input is delimited and treated as untrusted; upstream errors are generic and leak nothing; no persistence of personal or health data; zero runtime dependencies. |
-| **Efficiency** | No dependencies or build step; static assets served with cache headers; geocode, air-data, and weather cache (10 min TTL, 200 entries max) to cut upstream calls; request timeouts (6 s upstream, 15 s LLM); capped LLM output (500 tokens) and a compact prompt payload; bounded rate-limiter memory. |
-| **Testing** | 57 automated tests using Node's built-in runner: AQI boundaries and monotonicity for both standards, weather classification and stagnation evaluation, validation (injection-like input, ranges, enums), planner behaviour (budget tiers, sensitive households, biomass, school advice, protocol thresholds), time-window logic, caching and parsing with mocked upstreams, static UI & security checks (strict CSP, zero innerHTML, SVG accessibility), and end-to-end HTTP tests (security headers, traversal, 400/413/415/429/502, AI fallback). |
-| **Accessibility** | Semantic landmarks and one `h1`; skip link; every control has a visible `<label>`; fieldsets and legends for groups; `aria-live` status and `role="alert"` for the stay-indoors protocol and worsening air quality; `role="status"` for improvement banners; focus moves to the results heading; visible focus ring; 44 px minimum touch targets; AQI shown as text, not colour alone; animated circular gauge with accessible ARIA meter semantics; `prefers-reduced-motion` respected alongside an in-app toggle; Windows high-contrast (`forced-colors: active`) support; responsive and usable at 200% zoom; works without any AI key. |
-| **Problem alignment** | Low-emission routines, indoor air tips (budget tiered), sustainable alternatives (cooking fuel, commute shift, no burning), location-aware live data, family and community actions, atmospheric stagnation insights, and a clear per-action impact explanation. |
-
-## Assumptions
-
-- **Air data source.** Live values come from Open-Meteo's air-quality model (free, keyless). It is *modelled*, not a ground sensor, and is shown as such. Users can override with a reading from their own monitor.
-- **Current reading as proxy.** The India NAQI officially uses 24-hour averages. For simplicity the app converts the *current* PM2.5 reading and says so; manual readings are treated the same way.
-- **Default scale** is India NAQI (the assumed audience), with US EPA available.
-- **Impact numbers** are conservative, rounded ranges drawn from published guidance and studies, intended to communicate scale rather than to be clinical measures. The app deliberately does **not** use "cigarettes per day" equivalents, since they can mislead.
-- **Prices** are indicative (INR) and rounded; local prices and subsidies vary.
-- **Sensitive groups** are defined as: children under 12, adults over 65, lung or heart conditions, pregnancy.
-- **CO2 savings** from car trips use a typical 0.12-0.20 kg CO2 per km range and are labelled as climate impact, which is different from local smog impact.
-- **No storage.** The app is stateless; nothing about the user's location or health is saved.
-
-## Limitations and next steps
-
-- Add ground-sensor sources (CPCB, OpenAQ) and 24-hour averaging.
-- Multilingual UI (Hindi, Marathi) and WhatsApp-ready share text.
-- Community mode: RWA and school action-plan generator and posters.
-- Persistent impact tracker (opt-in, on-device).
-- Distributed rate limiting if deployed behind multiple instances; set a trusted proxy header policy if behind a load balancer.
+---
 
 ## Project layout
 
 ```
-server.js            HTTP server, security headers, routing (/api/plan, /api/weather)
-src/aqi.js           PM2.5 → AQI (India NAQI, US EPA)
-src/weather.js       WMO weather classification, stagnation insight, Open-Meteo fetch
-src/planner.js       Rules engine: ranking, windows, protocol
-src/impact.js        Impact ranges, confidence, evidence
-src/airData.js       Geocoding + air data with cache and timeouts
-src/llm.js           Optional Claude summary with graceful fallback
+server.js            HTTP server, security headers, routing, gzip+ETag static serving
+src/aqi.js           PM2.5 → AQI (India NAQI, US EPA), severity 0-5
+src/weather.js       WMO weather classification, stagnation, Open-Meteo fetch
+src/planner.js       Rules engine: advice level, ranked actions, clean/dirty windows
+src/impact.js        Impact ranges, confidence, evidence per action
+src/airData.js       Geocoding + air data with cache and timeouts; openmeteo SDK
+src/llm.js           Gemini + Anthropic dual-provider with graceful fallback
 src/prompt.js        System prompt for the AI layer
 src/validate.js      Allow-list input validation
 src/rateLimit.js     Bounded in-memory rate limiter
-public/              Accessible UI (glassmorphism CSS, inline SVG Puff, app.js; zero innerHTML)
-test/                57 tests across units, endpoints, and static UI checks (node:test)
-.github/workflows/   CI on Node 18, 20, 22
+public/              Accessible glassmorphism UI: Puff SVG mascot, live Esri map, app.js
+  index.html         Semantic HTML, ARIA landmarks, skip-nav, gauge, scene SVG
+  app.js             Zero-innerHTML DOM controller (textContent only), GPS+IP location
+  styles.css         Glassmorphism, AQI severity gradients, animations, reduced-motion
+api/index.js         Vercel serverless entry-point (lazy handler)
+test/                62 tests: unit + HTTP + static UI checks (node:test, zero deps)
+.github/workflows/   CI matrix: Node 18, 20, 22
+vercel.json          Static builds + serverless function + security headers
 ```
+
+---
+
+## Assumptions and limitations
+
+- **Air data**: Open-Meteo CAMS model — free, keyless, global. Modelled, not a ground sensor; labelled as such.
+- **AQI**: India NAQI officially uses 24-hour averages; app uses the current hour and says so. Manual readings accepted.
+- **Impact numbers**: Conservative, rounded ranges from published guidance. Ranges, never point estimates.
+- **Cigarette equivalent**: Berkeley Earth rule (22 µg/m³·day ≈ 1 cigarette). Used as a communication aid, not a clinical measure.
+- **Sensitive groups**: children < 12, adults > 65, asthma/COPD, heart conditions, pregnancy.
+
+**Next steps**: CPCB/OpenAQ ground-sensor integration; Hindi/Marathi UI; WhatsApp share text; persistent impact tracker (opt-in, on-device).
+
+---
 
 ## Disclaimer
 
-General guidance only; not medical advice. Seek urgent care for chest pain, severe breathlessness, fainting or blue lips.
+General guidance only — not medical advice. For chest pain, severe breathlessness, fainting or blue lips, seek emergency care immediately.
 
 ## License
 

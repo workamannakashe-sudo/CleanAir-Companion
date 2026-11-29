@@ -508,7 +508,9 @@ function renderMap(V) {
       img.alt = '';
       img.decoding = 'async';
       img.loading = 'eager';
+      img.crossOrigin = 'anonymous';
       img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${z}/${ty}/${wrappedX}`;
+      img.onerror = () => { img.style.background = '#1e293b'; img.src = ''; };
       img.style.left = `${Math.round(W / 2 + (tx - cx) * 256)}px`;
       img.style.top = `${Math.round(H / 2 + (ty - cy) * 256)}px`;
       tilesBox.appendChild(img);

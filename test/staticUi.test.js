@@ -30,6 +30,9 @@ test('HTML static checks: strict CSP compliance (no inline scripts, no inline st
 test('HTML static checks: accessibility, ARIA, and UI components', async () => {
   const html = await readFile(htmlPath, 'utf8');
 
+  // lang attribute for South-Asia locale
+  assert.match(html, /lang="en-IN"/i, 'html element must have lang="en-IN"');
+
   // Skip link
   assert.match(html, /<a\s+class="skip"\s+href="#main">Skip to main content<\/a>/i);
 
@@ -111,6 +114,11 @@ test('JS static checks: strict DOM safety (no innerHTML)', async () => {
 
   // Absolute ban on innerHTML
   assert.doesNotMatch(js, /\.innerHTML\b/, 'app.js must NEVER use innerHTML');
+
+  // Map tiles must use Esri (free, no API key required) — not CARTO or OSM
+  assert.doesNotMatch(js, /basemaps\.cartocdn/i, 'app.js must not use CARTO tiles (requires API key)');
+  assert.doesNotMatch(js, /openstreetmap\.org\/\{z\}/i, 'app.js must not use OSM tiles directly (access blocked)');
+  assert.match(js, /server\.arcgisonline\.com/i, 'app.js must use Esri tiles');
 
   // Uses safe DOM methods
   assert.match(js, /\.textContent\b/);

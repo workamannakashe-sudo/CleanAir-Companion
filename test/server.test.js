@@ -30,7 +30,7 @@ test('serves the app and static assets', async () => {
   await withServer({}, async (base) => {
     const home = await fetch(base);
     assert.equal(home.status, 200);
-    assert.match(await home.text(), /<html lang="en">/);
+    assert.match(await home.text(), /<html lang="en(?:-[A-Z]{2})?">/);
     assert.equal((await fetch(`${base}/app.js`)).status, 200);
   });
 });
