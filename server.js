@@ -353,3 +353,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const host = process.env.HOST || '127.0.0.1';
   createApp().listen(port, host, () => console.log(`CleanAir Companion running at http://${host}:${port}`));
 }
+
+export default createHandler();
