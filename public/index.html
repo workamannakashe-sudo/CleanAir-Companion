@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://server.arcgisonline.com; connect-src 'self' https://geocoding-api.open-meteo.com https://air-quality-api.open-meteo.com https://api.open-meteo.com https://api.bigdatacloud.net https://get.geojs.io https:;">
+  <title>CleanAir Companion: winter smog help for families</title>
+  <meta name="description" content="Live air quality, personalised low-emission routines, indoor air hacks and the real impact of your choices.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+  <link rel="preconnect" href="https://air-quality-api.open-meteo.com" crossorigin>
+  <link rel="preconnect" href="https://geocoding-api.open-meteo.com" crossorigin>
+  <link rel="preconnect" href="https://api.bigdatacloud.net" crossorigin>
+  <link rel="dns-prefetch" href="https://api.open-meteo.com">
+  <link rel="dns-prefetch" href="https://air-quality-api.open-meteo.com">
+  <link rel="dns-prefetch" href="https://geocoding-api.open-meteo.com">
+</head>
+<body data-severity="1">
+  <div class="orbs" aria-hidden="true"><div class="orb orb-1"></div><div class="orb orb-2"></div><div class="orb orb-3"></div></div>
+  <div id="vignette" class="vignette-pulse" aria-hidden="true"></div>
+  <a class="skip" href="#main">Skip to main content</a>
+
+  <div class="shell">
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">☁️</span>
+        <div><strong>CleanAir</strong><span>Companion</span></div>
+      </div>
+      <nav class="nav" aria-label="Main">
+        <button type="button" class="nav-btn" data-view="today"><span aria-hidden="true">🏠</span><span>Today</span></button>
+        <button type="button" class="nav-btn" data-view="map"><span aria-hidden="true">🗺️</span><span>Air map</span></button>
+        <button type="button" class="nav-btn" data-view="plan"><span aria-hidden="true">📋</span><span>My plan</span></button>
+        <button type="button" class="nav-btn" data-view="whatif"><span aria-hidden="true">🧪</span><span>What-if lab</span></button>
+        <button type="button" class="nav-btn" data-view="community"><span aria-hidden="true">🤝</span><span>Community</span></button>
+        <button type="button" class="nav-btn" data-view="ask"><span aria-hidden="true">💬</span><span>Ask Puff</span></button>
+        <button type="button" class="nav-btn" data-view="settings"><span aria-hidden="true">⚙️</span><span>Settings</span></button>
+      </nav>
+      <div class="side-foot">
+        <p>General guidance only, not medical advice. Impact figures are rough estimates with stated confidence.</p>
+      </div>
+    </aside>
+
+    <!-- ============ MAIN ============ -->
+    <div class="content">
+      <header class="topbar">
+        <div class="search-wrap">
+          <form id="search-form" class="search" role="search" autocomplete="off">
+            <label for="city" class="sr">Search a city or neighbourhood</label>
+            <input id="city" type="text" maxlength="80" placeholder="Search a city, e.g. Pune, Delhi, Lahore…">
+            <button type="submit" class="search-btn">Search</button>
+            <button type="button" id="geo" class="ghost" title="Use my current live location"><span aria-hidden="true">📍</span><span>Live location</span></button>
+          </form>
+          <ul id="search-results" class="search-results" hidden></ul>
+        </div>
+        <div class="top-controls">
+          <label class="seg-label" for="standard">Scale</label>
+          <select id="standard" aria-label="AQI scale">
+            <option value="india">India NAQI</option>
+            <option value="us">US EPA AQI</option>
+          </select>
+          <button type="button" id="motion-toggle" class="ghost" aria-pressed="false"><span aria-hidden="true">✨</span><span id="motion-text">Motion: On</span></button>
+        </div>
+      </header>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <div id="aqi-banner-area" aria-live="polite"></div>
+
+      <main id="main" tabindex="-1">
+
+        <!-- ===================== TODAY ===================== -->
+        <section id="v-today" class="view" aria-labelledby="h-today">
+          <div class="view-head">
+            <div>
+              <h1 id="h-today" tabindex="-1">Today in <span id="place-name">Pune</span></h1>
+              <p id="today-sub" class="sub">Loading…</p>
+            </div>
+            <div class="watch">
+              <label class="check"><input type="checkbox" id="keep-watching"><span>Keep watching (every 10 min)</span></label>
+              <span id="watch-status" class="watch-status" aria-live="polite"></span>
+            </div>
+          </div>
+
+          <div class="today-grid">
+            <!-- Hero scene -->
+            <div class="card hero" id="hero">
+              <svg id="scene" class="scene" viewBox="0 0 640 300" role="img" aria-labelledby="scene-t scene-d" data-weather="clear" data-daynight="day" data-aqi-state="smile" data-mask="false" data-alert="false" data-bad-air="false" preserveAspectRatio="xMidYMid slice">
+                <title id="scene-t">Puff the air-quality mascot in a landscape</title>
+                <desc id="scene-d">An illustrated landscape. The haze thickens as air pollution rises, and Puff the cloud reacts to the weather and air quality. In bad air quality an ambulance and person with an oxygen mask appear warning to stay indoors.</desc>
+                <defs>
+                  <linearGradient id="gSkyDay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6cc0f0"/><stop offset="1" stop-color="#dff3fb"/></linearGradient>
+                  <linearGradient id="gSkyNight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#091630"/><stop offset="1" stop-color="#2b4575"/></linearGradient>
+                  <linearGradient id="gHaze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cdb68a" stop-opacity="0.35"/><stop offset="1" stop-color="#b79c6c" stop-opacity="1"/></linearGradient>
+                  <linearGradient id="gLake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46b3c4"/><stop offset="1" stop-color="#2b8fa6"/></linearGradient>
+                </defs>
+                <rect class="sky-day" width="640" height="300" fill="url(#gSkyDay)"/>
+                <rect class="sky-night" width="640" height="300" fill="url(#gSkyNight)"/>
+                <g class="stars" fill="#fff">
+                  <circle cx="60" cy="30" r="1.6"/><circle cx="150" cy="55" r="1.2"/><circle cx="240" cy="25" r="1.8"/><circle cx="330" cy="60" r="1.2"/><circle cx="420" cy="28" r="1.5"/><circle cx="520" cy="50" r="1.3"/><circle cx="600" cy="22" r="1.7"/><circle cx="470" cy="90" r="1.1"/><circle cx="200" cy="95" r="1.1"/>
+                </g>
+                <g class="sun"><g class="sun-rays"><circle cx="110" cy="68" r="27" fill="#ffd45a"/>
+                  <path d="M110 24V12M110 124V112M66 68H54M166 68H154M79 37l-8-8M141 99l8 8M79 99l-8 8M141 37l8-8" stroke="#ffd45a" stroke-width="4" stroke-linecap="round"/></g></g>
+                <g class="moon"><path d="M120 40a28 28 0 1 0 14 50a22 22 0 1 1-14-50z" fill="#fde68a"/></g>
+                <g class="cloudlets" fill="#fff" opacity="0.9">
+                  <g class="cl cl-a"><ellipse cx="260" cy="60" rx="38" ry="12"/><ellipse cx="282" cy="52" rx="24" ry="12"/><ellipse cx="240" cy="54" rx="20" ry="10"/></g>
+                  <g class="cl cl-b"><ellipse cx="520" cy="38" rx="34" ry="10"/><ellipse cx="540" cy="32" rx="20" ry="10"/></g>
+                </g>
+                <path d="M0 200 L70 120 L120 165 L190 90 L260 175 L330 125 L400 190 L470 110 L560 185 L640 135 V230 H0Z" fill="#5fa8cf"/>
+                <path d="M0 215 L60 160 L130 200 L210 140 L300 210 L380 165 L470 215 L560 170 L640 205 V240 H0Z" fill="#3f86b5"/>
+                <g class="skyline" fill="#eaf1f6" stroke="#9fb3c4" stroke-width="1">
+                  <rect x="20" y="170" width="34" height="62"/><rect x="58" y="150" width="28" height="82"/><rect x="90" y="182" width="40" height="50"/>
+                  <rect x="136" y="160" width="26" height="72"/><rect x="168" y="140" width="22" height="92"/><rect x="196" y="176" width="40" height="56"/>
+                  <path d="M262 232V126l8-14 8 14v106z"/><circle cx="270" cy="110" r="6" fill="#3b82f6" stroke="none"/>
+                  <g stroke="none" fill="#7aa2c0"><rect x="26" y="178" width="6" height="6"/><rect x="38" y="178" width="6" height="6"/><rect x="64" y="160" width="6" height="6"/><rect x="74" y="160" width="6" height="6"/><rect x="144" y="170" width="6" height="6"/><rect x="174" y="150" width="6" height="6"/><rect x="202" y="186" width="6" height="6"/></g>
+                </g>
+                <rect y="226" width="640" height="40" fill="url(#gLake)"/>
+                <path d="M30 244h50M120 252h70M240 242h60M360 250h80M470 244h60" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>
+                <path d="M0 262 C120 246 220 256 330 262 S560 250 640 262 V300 H0Z" fill="#5fae46"/>
+                <path d="M0 280 C140 268 260 282 400 276 S580 270 640 280 V300 H0Z" fill="#4c9a3a"/>
+                <g class="trees"><rect x="40" y="258" width="5" height="16" fill="#7a5230"/><circle class="tree-crown" cx="42" cy="252" r="13" fill="#3f8f3a"/><rect x="590" y="256" width="5" height="18" fill="#7a5230"/><circle class="tree-crown" cx="592" cy="248" r="15" fill="#3f8f3a"/></g>
+
+                <!-- Animated Good-Air Strolling Figure -->
+                <g class="good-air-walker">
+                  <g class="walker-bob">
+                    <circle cx="290" cy="245" r="7" fill="#fde68a" stroke="#0f172a" stroke-width="1.5"/>
+                    <path d="M285 244 Q290 248 295 244" fill="none" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round"/>
+                    <rect x="285" y="253" width="10" height="16" rx="4" fill="#3b82f6"/>
+                    <line class="leg-l" x1="288" y1="269" x2="284" y2="282" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+                    <line class="leg-r" x1="292" y1="269" x2="296" y2="282" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+                  </g>
+                </g>
+
+                <!-- smog layers: opacity driven by PM2.5 -->
+                <rect id="haze" width="640" height="300" fill="url(#gHaze)" opacity="0"/>
+                <rect id="haze-flat" width="640" height="300" fill="#8a7a63" opacity="0"/>
+
+                <!-- Bad Air Quality Emergency: Animated Ambulance -->
+                <g class="bad-air-ambulance">
+                  <g class="amb-drive">
+                    <!-- Shadow -->
+                    <ellipse cx="115" cy="285" rx="52" ry="6" fill="#000" opacity="0.35"/>
+                    <!-- Siren Light -->
+                    <rect class="siren-red" x="104" y="228" width="8" height="6" rx="2" fill="#ef4444"/>
+                    <rect class="siren-blue" x="114" y="228" width="8" height="6" rx="2" fill="#3b82f6"/>
+                    <!-- Ambulance Body -->
+                    <path d="M68 244 Q68 234 78 234 H134 Q142 234 146 244 L158 250 Q164 252 164 258 V276 H68 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                    <!-- Red Stripe -->
+                    <rect x="68" y="258" width="96" height="6" fill="#ef4444"/>
+                    <!-- Windshield -->
+                    <path d="M134 238 H142 L152 249 H134 Z" fill="#38bdf8" stroke="#0f172a" stroke-width="1.2"/>
+                    <!-- Medical Red Cross -->
+                    <rect x="94" y="240" width="12" height="4" rx="1" fill="#ef4444"/>
+                    <rect x="98" y="236" width="4" height="12" rx="1" fill="#ef4444"/>
+                    <!-- Wheels -->
+                    <circle cx="88" cy="277" r="9" fill="#0f172a"/><circle cx="88" cy="277" r="4" fill="#cbd5e1"/>
+                    <circle cx="144" cy="277" r="9" fill="#0f172a"/><circle cx="144" cy="277" r="4" fill="#cbd5e1"/>
+                  </g>
+                </g>
+
+                <!-- Bad Air Quality Emergency: Person with Oxygen Mask & Callout -->
+                <g class="bad-air-oxygen-person">
+                  <g class="oxy-bob">
+                    <!-- Portable Oxygen Tank -->
+                    <rect x="206" y="246" width="11" height="28" rx="4" fill="#0d9488" stroke="#ccfbf1" stroke-width="1.5"/>
+                    <rect x="209" y="242" width="5" height="4" fill="#94a3b8"/>
+                    <!-- Oxygen Tube -->
+                    <path d="M212 242 Q222 234 231 236" fill="none" stroke="#38bdf8" stroke-width="2"/>
+                    <!-- Person Body -->
+                    <rect x="228" y="244" width="14" height="22" rx="5" fill="#f97316" stroke="#fff" stroke-width="1.2"/>
+                    <line x1="232" y1="266" x2="230" y2="284" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+                    <line x1="238" y1="266" x2="240" y2="284" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+                    <!-- Head -->
+                    <circle cx="235" cy="231" r="10" fill="#fde68a" stroke="#0f172a" stroke-width="1.5"/>
+                    <!-- Worried Eyes -->
+                    <circle cx="232" cy="228" r="1.4" fill="#0f172a"/>
+                    <circle cx="238" cy="228" r="1.4" fill="#0f172a"/>
+                    <!-- Medical Oxygen Mask over Nose/Mouth -->
+                    <path class="oxy-mask-pulse" d="M229 233 Q235 230 241 233 L240 240 Q235 242 230 240 Z" fill="#bae6fd" fill-opacity="0.88" stroke="#0284c7" stroke-width="1.5"/>
+                  </g>
+                  <!-- Emergency Speech Callout -->
+                  <g class="stay-home-callout">
+                    <rect x="175" y="176" width="168" height="34" rx="10" fill="#7f1d1d" stroke="#fca5a5" stroke-width="2"/>
+                    <polygon points="232,210 240,210 236,219" fill="#7f1d1d"/>
+                    <text x="259" y="191" font-size="10.5" font-weight="900" font-family="sans-serif" fill="#fef2f2" text-anchor="middle">⚠️ Keep yourself</text>
+                    <text x="259" y="204" font-size="10.5" font-weight="900" font-family="sans-serif" fill="#fef2f2" text-anchor="middle">inside home!</text>
+                  </g>
+                </g>
+
+                <!-- Puff -->
+                <ellipse class="puff-shadow" cx="478" cy="262" rx="64" ry="10" fill="#000" opacity=".22"/>
+                <g transform="translate(340,58) scale(1.3)">
+                  <g class="puff-float">
+                    <path class="puff-body" d="M 82 155 C 60 155 45 138 45 118 C 45 99 60 84 78 82 C 84 60 104 46 126 46 C 148 46 167 60 173 82 C 190 84 205 99 205 118 C 205 138 188 155 166 155 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+                    <g class="w-scarf"><path d="M75 142Q120 156 165 142L160 156Q120 170 80 156Z" fill="#f43f5e" stroke="#be123c" stroke-width="1.5"/><path d="M138 152L144 185L158 183L152 150Z" fill="#f43f5e" stroke="#be123c" stroke-width="1.5"/></g>
+                    <ellipse cx="80" cy="120" rx="7" ry="4.5" fill="#f472b6" opacity=".65"/><ellipse cx="160" cy="120" rx="7" ry="4.5" fill="#f472b6" opacity=".65"/>
+                    <g class="puff-eyes"><ellipse cx="94" cy="108" rx="6" ry="7.5" fill="#0f172a"/><circle cx="92" cy="105" r="2.2" fill="#fff"/><ellipse cx="146" cy="108" rx="6" ry="7.5" fill="#0f172a"/><circle cx="144" cy="105" r="2.2" fill="#fff"/></g>
+                    <g class="w-shades"><rect x="114" y="104" width="12" height="3" fill="#1e293b" rx="1.5"/><rect x="80" y="98" width="34" height="20" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1.5"/><rect x="126" y="98" width="34" height="20" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1.5"/><path d="M84 102l10 12M130 102l10 12" stroke="#fff" stroke-width="1.5" opacity=".6" stroke-linecap="round"/></g>
+                    <path class="m-smile" d="M108 122Q120 135 132 122" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+                    <path class="m-worried" d="M108 127Q120 117 132 127" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+                    <g class="m-cough"><ellipse cx="120" cy="125" rx="7" ry="8" fill="#0f172a"/><path d="M136 120Q144 116 150 112M138 127Q147 128 154 131" stroke="#64748b" stroke-width="2" stroke-linecap="round" fill="none"/></g>
+                    <g class="puff-mask"><path d="M88 123Q72 120 62 110M90 144Q72 150 62 145M152 123Q168 120 178 110M150 144Q168 150 178 145" stroke="#3b82f6" stroke-width="2" fill="none"/><path d="M88 120Q120 110 152 120L146 148Q120 158 94 148Z" fill="#fff" stroke="#94a3b8" stroke-width="2"/><path d="M111 116h18" stroke="#64748b" stroke-width="3" stroke-linecap="round"/><text x="120" y="138" font-size="8" font-family="sans-serif" font-weight="bold" fill="#64748b" text-anchor="middle">N95</text></g>
+                    <g class="w-umbrella"><path d="M140 75Q170 38 200 75Z" fill="#ef4444" stroke="#fff" stroke-width="2"/><path d="M170 75V125A6 6 0 0 1 158 125" fill="none" stroke="#e2e8f0" stroke-width="2.5" stroke-linecap="round"/></g>
+                  </g>
+                  <g class="puff-alert"><circle cx="190" cy="62" r="14" fill="#ef4444" stroke="#fff" stroke-width="2.5"/><text x="190" y="68" font-size="17" font-weight="900" font-family="sans-serif" fill="#fff" text-anchor="middle">!</text></g>
+                  <g class="puff-sparkles"><path class="spark" d="M60 50L63 58L71 60L63 62L60 70L57 62L49 60L57 58Z" fill="#fde047"/><path class="spark" d="M195 90L197 96L203 98L197 100L195 106L193 100L187 98L193 96Z" fill="#fde047"/><path class="spark" d="M130 30L132 35L137 36L132 38L130 43L128 38L123 36L128 35Z" fill="#38bdf8"/></g>
+                </g>
+
+                <!-- weather overlays (built in JS) -->
+                <g id="fx-rain" class="fx fx-rain"></g>
+                <g id="fx-snow" class="fx fx-snow"></g>
+                <g class="fx fx-fog"><path class="fog-1" d="M-20 150Q120 138 260 150T540 150T700 150" fill="none" stroke="#e2e8f0" stroke-width="18" stroke-linecap="round" opacity=".55"/><path class="fog-2" d="M-20 205Q140 220 280 205T560 205T700 205" fill="none" stroke="#cbd5e1" stroke-width="22" stroke-linecap="round" opacity=".5"/></g>
+                <g class="fx fx-storm"><path class="bolt" d="M560 20L535 80H552L525 140L585 70H565Z" fill="#facc15" stroke="#fff" stroke-width="1.5"/></g>
+              </svg>
+              <div class="hero-overlay">
+                <span id="hero-weather" class="chip">☀️ Clear</span>
+                <span id="hero-risk" class="chip chip-risk">Risk: low</span>
+              </div>
+              <div id="speech-bubble" class="speech" role="status" aria-live="polite">Hi, I'm Puff!</div>
+            </div>
+
+            <!-- Gauge card -->
+            <div class="card gauge-card">
+              <h2 class="card-title">Air Quality Index</h2>
+              <div class="gauge-wrap">
+                <svg id="gauge" viewBox="0 0 260 150" class="gauge" role="meter" aria-label="Air Quality Index" aria-valuemin="0" aria-valuemax="300" aria-valuenow="0">
+                  <defs><linearGradient id="gArc" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#84cc16"/><stop offset=".3" stop-color="#facc15"/><stop offset=".55" stop-color="#fb923c"/><stop offset=".78" stop-color="#ef4444"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs>
+                  <path d="M 46 130 A 84 84 0 0 1 214 130" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="22" stroke-linecap="round"/>
+                  <path d="M 46 130 A 84 84 0 0 1 214 130" fill="none" stroke="url(#gArc)" stroke-width="20" stroke-linecap="round"/>
+                  <g class="ticks" font-size="11" font-weight="700" fill="#cbd5e1" text-anchor="middle">
+                    <text x="24" y="135">0</text><text x="39" y="76">50</text><text x="76" y="34">100</text><text x="130" y="20">150</text><text x="184" y="34">200</text><text x="221" y="76">250</text><text x="236" y="135">300</text>
+                  </g>
+                  <g id="needle" transform="rotate(-90 130 130)"><path d="M126 130L130 56L134 130Z" fill="#f8fafc"/><circle cx="130" cy="130" r="8" fill="#f8fafc"/><circle cx="130" cy="130" r="3.5" fill="#0f172a"/></g>
+                </svg>
+                <div class="gauge-readout"><span id="gauge-value" class="gauge-value">0</span><span id="gauge-unit" class="gauge-unit">India NAQI</span></div>
+              </div>
+              <p class="cat-row"><span id="cat-pill" class="pill" data-severity="1">Satisfactory</span></p>
+              <p id="pm-stat" class="pm-stat"></p>
+              <p id="cig-line" class="cig-line"></p>
+            </div>
+          </div>
+
+          <!-- Observations -->
+          <h2 class="section-title">Current observation</h2>
+          <div id="obs-grid" class="obs-grid"></div>
+
+          <div class="two-col">
+            <div class="card">
+              <h2 class="card-title">Smog-trap check</h2>
+              <p><span id="trap-pill" class="pill trap-low">Good dispersion</span></p>
+              <p id="trap-desc" class="muted"></p>
+            </div>
+            <div class="card">
+              <h2 class="card-title">Best &amp; worst times today</h2>
+              <div id="windows"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Next 24 hours · PM2.5 forecast</h2>
+            <p class="muted" id="chart-summary"></p>
+            <svg id="hourly" class="hourly" viewBox="0 0 740 230" role="img" aria-labelledby="hourly-t"><title id="hourly-t">Hourly PM2.5 bars for the next 24 hours</title></svg>
+            <div class="legend" aria-hidden="true"><span><i class="dot" data-s="0"></i>Good</span><span><i class="dot" data-s="1"></i>Satisfactory/Moderate</span><span><i class="dot" data-s="3"></i>Poor</span><span><i class="dot" data-s="4"></i>Very poor</span><span class="lg-best">▭ Cleanest 2h</span><span class="lg-worst">▭ Worst 2h</span></div>
+          </div>
+
+          <h2 class="section-title">5-day weather</h2>
+          <div id="forecast" class="forecast"></div>
+
+          <div class="card">
+            <h2 class="card-title">Do these first today <button type="button" class="link" data-goto="plan">See full plan →</button></h2>
+            <div id="top3" class="top3"></div>
+          </div>
+
+          <details class="card sim">
+            <summary>🎛️ Preview &amp; testing: simulate other conditions</summary>
+            <p class="hint">Move the sliders to see how Puff, the haze, the gauge and the alerts react. Your plan, map and what-if lab update too.</p>
+            <div class="sim-grid">
+              <div class="field"><label for="sim-weather">Weather</label>
+                <select id="sim-weather"><option value="clear">Clear day</option><option value="night">Night</option><option value="fog">Fog</option><option value="rain">Rain</option><option value="snow">Snow</option><option value="storm">Storm</option></select></div>
+              <div class="field sim-wide"><label for="sim-pm">Simulate PM2.5: <strong id="sim-pm-val">60</strong> µg/m³ (<span id="sim-aqi">AQI</span>)</label>
+                <input type="range" id="sim-pm" min="5" max="380" step="1" value="60"></div>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="sim-worse" class="secondary">Simulate worsening</button>
+              <button type="button" id="sim-better" class="secondary">Simulate improving</button>
+              <button type="button" id="sim-reset" class="secondary">Back to live data</button>
+            </div>
+          </details>
+        </section>
+
+        <!-- ===================== MAP ===================== -->
+        <section id="v-map" class="view" aria-labelledby="h-map" hidden>
+          <div class="view-head"><div><h1 id="h-map" tabindex="-1">Air map</h1><p class="sub">Live interactive map showing modelled air quality around your exact coordinates.</p></div></div>
+          <div class="map-grid">
+            <div class="card map-card">
+              <div class="live-map-wrap" role="region" aria-label="Live interactive air quality map">
+                <div id="live-map-tiles" class="live-map-tiles" aria-hidden="true"></div>
+                <div id="live-map-pins" class="live-map-pins"></div>
+                <div class="map-controls">
+                  <button type="button" id="map-zoom-in" class="map-ctrl-btn" title="Zoom in" aria-label="Zoom in">+</button>
+                  <button type="button" id="map-zoom-out" class="map-ctrl-btn" title="Zoom out" aria-label="Zoom out">−</button>
+                  <button type="button" id="map-recenter" class="map-ctrl-btn" title="Center on location" aria-label="Center on location">📍</button>
+                </div>
+                <div class="map-attrib">© Esri · Dark Gray Canvas</div>
+              </div>
+              <p class="hint">Live map centered on your coordinates. Pins are ~25 km apart on a CAMS air-quality model grid; click any pin to compare directions.</p>
+            </div>
+            <div class="card">
+              <h2 class="card-title" id="map-sel-title">Selected spot</h2>
+              <div id="map-detail" class="map-detail"></div>
+              <h3 class="mini-title">Cleanest → most polluted</h3>
+              <ol id="map-rank" class="rank"></ol>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== PLAN ===================== -->
+        <section id="v-plan" class="view" aria-labelledby="h-plan" hidden>
+          <div class="view-head"><div><h1 id="h-plan" tabindex="-1">My plan</h1><p class="sub">Tell Puff about your home and routine. Your plan updates instantly using today's live air.</p></div></div>
+          <div class="plan-grid">
+            <form id="profile-form" class="card profile" novalidate>
+              <h2 class="card-title">Your household</h2>
+              <div class="field"><label for="children">Children under 12</label><input id="children" type="number" min="0" max="20" value="0" inputmode="numeric"></div>
+              <div class="field"><label for="seniors">Adults over 65</label><input id="seniors" type="number" min="0" max="20" value="0" inputmode="numeric"></div>
+              <div class="checks" role="group" aria-labelledby="hl">
+                <p id="hl" class="group-label">Health conditions</p>
+                <label class="check"><input type="checkbox" id="respiratory"> Asthma, COPD or other lung condition</label>
+                <label class="check"><input type="checkbox" id="heart"> Heart condition</label>
+                <label class="check"><input type="checkbox" id="pregnant"> Pregnancy</label>
+              </div>
+              <h2 class="card-title gap">Home &amp; routine</h2>
+              <div class="field"><label for="cooking">Main cooking fuel</label>
+                <select id="cooking"><option value="lpg">LPG</option><option value="png">Piped gas (PNG)</option><option value="electric">Electric or induction</option><option value="biomass">Wood, dung or crop waste</option><option value="kerosene">Kerosene</option></select></div>
+              <div class="field"><label for="commute">Usual way to travel</label>
+                <select id="commute"><option value="transit">Bus, metro or train</option><option value="car">Car</option><option value="two_wheeler">Motorbike or scooter</option><option value="bike">Bicycle</option><option value="walk">Walking</option><option value="wfh">Mostly at home</option></select></div>
+              <div class="field"><label for="budget">Budget for air-quality help</label>
+                <select id="budget"><option value="free">Free options only</option><option value="low">Low (a few hundred to ~2,500 INR)</option><option value="premium">I can buy a purifier</option></select></div>
+              <label class="check"><input type="checkbox" id="hasPurifier"> We already have an air purifier</label>
+              <p class="hint">Saved only in this browser. Nothing is sent anywhere except your city to the free Open-Meteo weather service.</p>
+            </form>
+            <div id="plan-out" class="plan-out"></div>
+          </div>
+        </section>
+
+        <!-- ===================== WHAT-IF ===================== -->
+        <section id="v-whatif" class="view" aria-labelledby="h-whatif" hidden>
+          <div class="view-head"><div><h1 id="h-whatif" tabindex="-1">What-if lab</h1><p class="sub">Switch actions on and watch your daily PM2.5 exposure change.</p></div></div>
+          <div class="card">
+            <h2 class="card-title">Pick actions to try</h2>
+            <div id="whatif-chips" class="chips"></div>
+          </div>
+          <div id="whatif-out" class="card"></div>
+          <div class="card">
+            <h2 class="card-title">Purifier sizer</h2>
+            <div class="sizer">
+              <div class="field"><label for="room-area">Room size (m²)</label><input id="room-area" type="number" min="4" max="100" value="14" inputmode="numeric"></div>
+              <div class="field"><label for="room-ach">Air changes per hour</label>
+                <select id="room-ach"><option value="4">4 (standard)</option><option value="5" selected>5 (recommended in smog)</option><option value="6">6 (very polluted)</option></select></div>
+            </div>
+            <p id="sizer-out" class="sizer-out"></p>
+          </div>
+        </section>
+
+        <!-- ===================== COMMUNITY ===================== -->
+        <section id="v-community" class="view" aria-labelledby="h-community" hidden>
+          <div class="view-head"><div><h1 id="h-community" tabindex="-1">Community</h1><p class="sub">Your own check-ins, and what a neighbourhood pledge could add up to.</p></div></div>
+          <div class="card"><h2 class="card-title">Your week</h2><div id="checkin"></div></div>
+          <div class="card">
+            <h2 class="card-title">Neighbourhood pledge calculator</h2>
+            <div class="pledge-grid">
+              <div class="field"><label for="pl-households">Households joining</label><input id="pl-households" type="number" min="1" max="100000" value="50" inputmode="numeric"></div>
+              <div class="field"><label for="pl-trips">Car trips avoided per household per week</label><input id="pl-trips" type="number" min="0" max="30" value="4" inputmode="numeric"></div>
+              <div class="field"><label for="pl-km">Average trip length (km)</label><input id="pl-km" type="number" min="1" max="100" value="8" inputmode="numeric"></div>
+              <div class="field"><label for="pl-idle">Minutes of idling avoided per day</label><input id="pl-idle" type="number" min="0" max="120" value="10" inputmode="numeric"></div>
+              <div class="field"><label for="pl-burn">Kg of waste/leaves not burned per household per week</label><input id="pl-burn" type="number" min="0" max="50" value="2" inputmode="numeric"></div>
+            </div>
+            <div id="pledge-out" class="pledge-out"></div>
+            <div class="btn-row"><button type="button" id="pledge-copy" class="secondary">Copy pledge text</button><button type="button" id="pledge-print" class="secondary">Print poster</button></div>
+            <p id="pledge-status" class="hint" role="status"></p>
+          </div>
+        </section>
+
+        <!-- ===================== ASK ===================== -->
+        <section id="v-ask" class="view" aria-labelledby="h-ask" hidden>
+          <div class="view-head"><div><h1 id="h-ask" tabindex="-1">Ask Puff</h1><p id="ask-sub" class="sub">Questions answered with today's live air and your household profile.</p></div></div>
+          <div class="card chat">
+            <div id="chat-log" class="chat-log" role="log" aria-live="polite"></div>
+            <div id="chat-chips" class="chips"></div>
+            <form id="ask-form" class="ask-form">
+              <label for="ask-input" class="sr">Your question</label>
+              <input id="ask-input" type="text" maxlength="300" placeholder="e.g. Should my 6-year-old go to school tomorrow?">
+              <button type="submit">Ask</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- ===================== SETTINGS ===================== -->
+        <section id="v-settings" class="view" aria-labelledby="h-settings" hidden>
+          <div class="view-head"><div><h1 id="h-settings" tabindex="-1">Settings</h1><p class="sub">Alerts, optional AI connection and your data.</p></div></div>
+          <div class="card">
+            <h2 class="card-title">Alerts</h2>
+            <label class="check"><input type="checkbox" id="notify"> Browser notification when air quality worsens (while this tab is open)</label>
+            <p id="notify-status" class="hint" role="status"></p>
+          </div>
+          <div class="card">
+            <h2 class="card-title">Optional: connect a GenAI model</h2>
+            <p class="muted">Ask Puff works offline using built-in rules plus live data. To get free-form AI answers, enter an OpenAI-compatible chat endpoint. The key is stored only in this browser; use a restricted key.</p>
+            <div class="field"><label for="ai-url">Endpoint URL</label><input id="ai-url" type="text" placeholder="https://api.openai.com/v1/chat/completions"></div>
+            <div class="field"><label for="ai-model">Model name</label><input id="ai-model" type="text" placeholder="gpt-4o-mini"></div>
+            <div class="field"><label for="ai-key">API key</label><input id="ai-key" type="password" autocomplete="off"></div>
+            <div class="btn-row"><button type="button" id="ai-save">Save</button><button type="button" id="ai-clear" class="secondary">Remove</button></div>
+            <p id="ai-status" class="hint" role="status"></p>
+          </div>
+          <div class="card">
+            <h2 class="card-title">Your data</h2>
+            <p class="muted">Profile, chosen actions and check-ins live in this browser's local storage.</p>
+            <button type="button" id="wipe" class="secondary">Erase everything</button>
+          </div>
+          <div class="card">
+            <h2 class="card-title">About the numbers</h2>
+            <ul class="plain">
+              <li>Live air quality and weather: Open-Meteo (CAMS model data), refreshed on demand or every 10 minutes if "Keep watching" is on.</li>
+              <li>AQI is calculated from the current hour's PM2.5. Official AQI uses 24-hour averages, so it can differ.</li>
+              <li>Cigarette equivalent uses the Berkeley Earth rule of thumb: about 22 µg/m³ PM2.5 for a day ≈ 1 cigarette. It is a communication aid, not a medical measure.</li>
+              <li>Exposure model: time-weighted indoor, commute and outdoor exposure with stated assumptions. Treat results as rough ranges.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
