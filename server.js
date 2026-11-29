@@ -118,7 +118,7 @@ async function serveStatic(req, res) {
   }
 }
 
-export function createApp({ fetchImpl = fetch, openmeteoApi, env = process.env } = {}) {
+export function createHandler({ fetchImpl = fetch, openmeteoApi, env = process.env } = {}) {
   const allow = createRateLimiter({ limit: Number(env.RATE_LIMIT) || 30 });
 
   async function handlePlan(req, res) {
@@ -292,7 +292,7 @@ export function createApp({ fetchImpl = fetch, openmeteoApi, env = process.env }
     }
   }
 
-  return http.createServer(async (req, res) => {
+  return async (req, res) => {
     try {
       const pathname = new URL(req.url, 'http://localhost').pathname;
       if (pathname === '/api/health' && req.method === 'GET') return sendJson(res, 200, { status: 'ok' });
@@ -321,7 +321,11 @@ export function createApp({ fetchImpl = fetch, openmeteoApi, env = process.env }
     } catch {
       return sendJson(res, 500, { error: 'Something went wrong' });
     }
-  });
+  };
+}
+
+export function createApp(opts = {}) {
+  return http.createServer(createHandler(opts));
 }
 
 function loadEnvFile(envPath = path.join(__dirname, '.env')) {
